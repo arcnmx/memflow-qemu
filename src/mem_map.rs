@@ -87,8 +87,12 @@ pub fn qemu_mem_mappings(
 #[cfg(all(target_os = "linux", feature = "qmp"))]
 fn qmp_get_mtree<'a>(cmdline: impl IntoIterator<Item = &'a str>) -> Result<Vec<Mapping>> {
     // -qmp unix:/tmp/qmp-win10-reversing.sock,server,nowait
-    let socket_addr = qemu_arg_opt(cmdline, "-qmp", "")
-        .ok_or(Error(ErrorOrigin::Connector, ErrorKind::Configuration))?;
+    let socket_addr = match std::env::var("MEMFLOW_QMP_SOCK") {
+        Ok(sock) if sock.starts_with("/") => format!("unix:{sock}"),
+        Ok(sock) => sock,
+        _ => qemu_arg_opt(cmdline, "-qmp", "")
+            .ok_or(Error(ErrorOrigin::Connector, ErrorKind::Configuration))?,
+    };
     if socket_addr.starts_with("unix:") {
         let socket_path = socket_addr
             .strip_prefix("unix:")
